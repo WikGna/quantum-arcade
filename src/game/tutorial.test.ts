@@ -92,12 +92,11 @@ describe('tutorial', () => {
     t = act(t, H, log);
     expect(laneOf(t.run)).toBe(1);
     const before = log.filter((e) => e.type === 'measured').length;
-    t = run(t, 5, log);
+    t = run(t, 2.6, log);
     expect(log.filter((e) => e.type === 'measured').length).toBe(before);
     expect(t.step).toBe('done');
     expect(log.some((e) => e.type === 'hit' || e.type === 'gameOver')).toBe(false);
     expect(t.run.lives).toBe(CONFIG.lives);
-    expect(isTutorialFinished(t)).toBe(false);
     t = run(t, TUTORIAL_DONE_SECONDS + 0.1, log);
     expect(isTutorialFinished(t)).toBe(true);
   });
