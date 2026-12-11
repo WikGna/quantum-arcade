@@ -34,7 +34,7 @@ describe('wall generator', () => {
   );
 
   it('is deterministic per seed and differs between seeds', () => {
-    const gen = (seed: number): Wall[] =>
+    const gen = (seed: number): readonly Wall[] =>
       spawnAhead(createSpawner(seed), 500, CONFIG.baseSpeed).walls;
     expect(gen(5)).toEqual(gen(5));
     expect(gen(5)).not.toEqual(gen(6));
