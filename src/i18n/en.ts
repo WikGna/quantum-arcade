@@ -51,8 +51,8 @@ export const en = {
   },
   tutorial: {
     lane: 'Swipe / ← → to switch lanes (X)',
-    hadamard: 'Tap left / A: Hadamard\nYou are in both lanes!',
-    measure: 'Wall in superposition:\n50% - measurement!',
+    hadamard: 'Tap left / A: Hadamard',
+    measure: 'You are in both lanes!\nWall in superposition:\n50% - measurement!',
     interference: 'H twice = back for sure\nTap H, wait, tap H',
     hzh: 'H, Z, H = switch lane for sure\nTap H, Z, H (no swipe!)',
     complete: 'Tutorial complete!',

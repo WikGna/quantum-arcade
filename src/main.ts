@@ -18,6 +18,7 @@ import {
   isTutorialFinished,
   stepTutorial,
   tutorialAction,
+  tutorialHintKey,
   type Tutorial,
 } from './game/tutorial';
 import { en } from './i18n/en';
@@ -197,7 +198,7 @@ const frame = (now: number): void => {
     focus,
     best: { best, newBest },
     reduceMotion: settings.reduceMotion,
-    hint: tutorial ? en.tutorial[tutorial.step === 'done' ? 'complete' : tutorial.step] : undefined,
+    hint: tutorial ? en.tutorial[tutorialHintKey(tutorial)] : undefined,
   };
   renderer.draw(tutorial ? tutorial.run : run, seconds, events, ui);
   events = [];

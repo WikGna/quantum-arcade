@@ -6,9 +6,11 @@ import {
   createTutorial,
   isTutorialFinished,
   stepTutorial,
+  tutorialHintKey,
   tutorialAction,
   type Tutorial,
 } from './tutorial';
+import { en } from '../i18n/en';
 import type { Action } from './actions';
 
 const DT = 1 / CONFIG.stepHz;
@@ -120,5 +122,29 @@ describe('tutorial', () => {
     const c = t.run.coherence;
     t = run(t, 2);
     expect(t.run.coherence).toBe(c);
+  });
+});
+
+describe('tutorial hint selection', () => {
+  it('only instructs before H and confirms superposition after it', () => {
+    let t = run(act(createTutorial(), X), 10);
+    expect(t.step).toBe('hadamard');
+    expect(tutorialHintKey(t)).toBe('hadamard');
+    t = act(t, H);
+    expect(inSuperposition(t.run)).toBe(true);
+    expect(tutorialHintKey(t)).toBe('measure');
+  });
+
+  it('falls back to the instruction when superposition is lost in the measure step', () => {
+    let t = act(run(act(createTutorial(), X), 10), H);
+    t = act(run(t, 1), H);
+    expect(t.step).toBe('measure');
+    expect(inSuperposition(t.run)).toBe(false);
+    expect(tutorialHintKey(t)).toBe('hadamard');
+  });
+
+  it('hadamard hint does not claim both lanes', () => {
+    expect(en.tutorial.hadamard).not.toMatch(/both lanes/);
+    expect(en.tutorial.measure).toMatch(/both lanes/);
   });
 });
