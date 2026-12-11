@@ -13,6 +13,9 @@ const COLORS = {
   ship: '#ff3df2',
   wall: '#ff5c1a',
   good: '#4dff9a',
+  phase: '#b46cff',
+  detector: '#ffd84d',
+  life: '#4dff9a',
   bad: '#ff3355',
 };
 const LANE_SPACING = 8; // metres between scrolling lines
@@ -69,6 +72,18 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
       } else if (e.type === 'decohered') {
         popup = { text: en.perfect.decohered, good: false, ttl: POPUP_SECONDS };
       }
+      if (e.type === 'detected') {
+        const sym = e.expected === '+' ? en.road.plus : en.road.minus;
+        popup = {
+          text: e.success
+            ? `${en.detect.detected} ${sym} +${Math.round(e.bonus)}`
+            : en.detect.missed,
+          good: e.success,
+          ttl: POPUP_SECONDS,
+        };
+      } else if (e.type === 'lifeGained') {
+        popup = { text: en.detect.life, good: true, ttl: POPUP_SECONDS };
+      }
       if (e.type === 'measured') {
         const msg = e.survived ? en.measure.survived : en.measure.hit;
         banner = {
@@ -124,16 +139,62 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
       ctx.stroke();
     }
 
-    // Walls: neon blocks across one lane.
+    // Road objects: walls, phase fields, detector gates, life pickups.
     const wallW = colW * 0.34;
-    ctx.fillStyle = COLORS.wall;
-    ctx.shadowColor = COLORS.wall;
-    ctx.shadowBlur = 18;
-    for (const w of run.walls) {
-      const y = shipY - (w.distance - run.distance) * pxPerMetre;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const o of run.objects) {
+      const y = shipY - (o.distance - run.distance) * pxPerMetre;
       if (y < -40 || y > cssH + 40) continue;
-      ctx.fillRect(laneX[w.lane] - wallW / 2, y - 10, wallW, 20);
+      switch (o.kind) {
+        case 'wall':
+          ctx.fillStyle = COLORS.wall;
+          ctx.shadowColor = COLORS.wall;
+          ctx.shadowBlur = 18;
+          ctx.fillRect(laneX[o.lane] - wallW / 2, y - 10, wallW, 20);
+          break;
+        case 'phase': {
+          // Translucent band over the lane with a phi symbol.
+          ctx.shadowColor = COLORS.phase;
+          ctx.shadowBlur = 14;
+          ctx.fillStyle = COLORS.phase;
+          ctx.globalAlpha = 0.3;
+          ctx.fillRect(laneX[o.lane] - wallW / 2, y - 18, wallW, 36);
+          ctx.globalAlpha = 1;
+          ctx.shadowBlur = 0;
+          ctx.font = `bold ${Math.round(colW * 0.07)}px monospace`;
+          ctx.fillText(en.road.phase, laneX[o.lane], y);
+          break;
+        }
+        case 'detector': {
+          // Gate across both lanes with the expected outcome.
+          ctx.shadowColor = COLORS.detector;
+          ctx.shadowBlur = 16;
+          ctx.strokeStyle = COLORS.detector;
+          ctx.lineWidth = 4;
+          ctx.strokeRect(colX + colW * 0.06, y - 14, colW * 0.88, 28);
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = COLORS.detector;
+          ctx.font = `bold ${Math.round(colW * 0.07)}px monospace`;
+          ctx.fillText(o.expected === '+' ? en.road.plus : en.road.minus, colX + colW / 2, y);
+          break;
+        }
+        case 'life': {
+          ctx.shadowColor = COLORS.life;
+          ctx.shadowBlur = 16;
+          ctx.fillStyle = COLORS.life;
+          ctx.beginPath();
+          ctx.arc(laneX[o.lane], y, colW * 0.04, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = COLORS.bg;
+          ctx.font = `bold ${Math.round(colW * 0.04)}px monospace`;
+          ctx.fillText(en.road.life, laneX[o.lane], y);
+          break;
+        }
+      }
     }
+    ctx.lineWidth = 3;
 
     // Ghosts: glowing triangle per lane, alpha ~ probability.
     const s = colW * 0.06;
