@@ -16,7 +16,7 @@ const DT = 1 / CONFIG.stepHz;
 /** Run with a single wall placed right at the ship, nothing else queued. */
 const withWall = (run: Run, lane: 0 | 1, ahead = 0.01): Run => ({
   ...run,
-  walls: [{ lane, distance: run.distance + ahead }],
+  objects: [{ kind: 'wall', lane, distance: run.distance + ahead }],
 });
 const tick = (run: Run, n = 1): { run: Run; events: GameEvent[] } => {
   const events: GameEvent[] = [];
@@ -39,14 +39,14 @@ describe('wall collision', () => {
     const s = tick(r, 3);
     expect(s.run.lives).toBe(CONFIG.lives - 1);
     expect(s.events.map((e) => e.type)).toEqual(['hit']);
-    expect(s.run.walls).toHaveLength(0);
+    expect(s.run.objects).toHaveLength(0);
   });
   it('basis state in the other lane survives untouched', () => {
     const r = withWall(noSpawn(createRun(1)), 1);
     const s = tick(r, 3);
     expect(s.run.lives).toBe(CONFIG.lives);
     expect(s.events).toEqual([]);
-    expect(s.run.walls).toHaveLength(0);
+    expect(s.run.objects).toHaveLength(0);
   });
   it('superposition is measured, collapses, and reports p/outcome/survived', () => {
     let seen = 0;
@@ -86,7 +86,7 @@ describe('lives, invulnerability, game over', () => {
     const blocked = tick(withWall(r, 0), 3);
     expect(blocked.run.lives).toBe(2);
     expect(blocked.events).toEqual([]);
-    expect(blocked.run.walls).toHaveLength(0); // ship passed through
+    expect(blocked.run.objects).toHaveLength(0); // ship passed through
     const later = tick(blocked.run, Math.ceil(CONFIG.invulnerableSeconds * CONFIG.stepHz) + 2).run;
     expect(later.invulnerable).toBe(0);
     expect(tick(withWall(later, 0), 3).run.lives).toBe(1);
@@ -118,6 +118,6 @@ describe('lives, invulnerability, game over', () => {
   });
   it('generates walls as the run advances', () => {
     const r = tick(createRun(4), CONFIG.stepHz * 5).run;
-    expect(r.walls.length + (r.lives < CONFIG.lives ? 1 : 0)).toBeGreaterThan(0);
+    expect(r.objects.length + (r.lives < CONFIG.lives ? 1 : 0)).toBeGreaterThan(0);
   });
 });

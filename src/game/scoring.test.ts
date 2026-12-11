@@ -56,7 +56,11 @@ describe('scoring in a run', () => {
     let run = applyAction(spawnerless(), { type: 'H' });
     run = { ...advance(run, 0.5).run };
     const pool = run.score.pool;
-    run = { ...run, walls: [{ distance: run.distance + 0.01, lane: 0 }], rngState: run.rngState };
+    run = {
+      ...run,
+      objects: [{ kind: 'wall', distance: run.distance + 0.01, lane: 0 }],
+      rngState: run.rngState,
+    };
     const { run: after, events } = advance(run, 0.05);
     expect(events.some((e) => e.type === 'measured')).toBe(true);
     expect(events).toContainEqual({ type: 'poolLost', amount: expect.any(Number) });
@@ -89,9 +93,9 @@ describe('coherence in a run', () => {
     // Place walls in both lanes: whichever the collapse picks is hit.
     run = {
       ...run,
-      walls: [
-        { distance: run.distance + 0.05, lane: 0 },
-        { distance: run.distance + 0.05, lane: 1 },
+      objects: [
+        { kind: 'wall', distance: run.distance + 0.05, lane: 0 },
+        { kind: 'wall', distance: run.distance + 0.05, lane: 1 },
       ],
     };
     const { run: after, events } = advance(run, 0.05);
