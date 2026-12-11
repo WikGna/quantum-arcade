@@ -36,3 +36,11 @@ export const matMul = (a: Gate, b: Gate): Gate => {
     [cell(1, 0), cell(1, 1)],
   ];
 };
+
+const S = Math.SQRT1_2;
+
+/** Hadamard: |0> -> |+>, |1> -> |->. */
+export const H: Gate = [
+  [complex(S, 0), complex(S, 0)],
+  [complex(S, 0), complex(-S, 0)],
+];

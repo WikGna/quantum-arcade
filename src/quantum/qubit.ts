@@ -19,3 +19,12 @@ export const applyGate = (q: Qubit, g: Gate): Qubit => ({
 
 export const qubitEquals = (a: Qubit, b: Qubit, eps?: number): boolean =>
   equals(a.alpha, b.alpha, eps) && equals(a.beta, b.beta, eps);
+
+/** Measurement probabilities [P(|0>), P(|1>)]. */
+export const probabilities = (q: Qubit): readonly [number, number] => [abs2(q.alpha), abs2(q.beta)];
+
+/** True when the state is (numerically) |0> or |1>, i.e. not in superposition. */
+export const isBasis = (q: Qubit, eps = 1e-9): boolean => {
+  const [p0, p1] = probabilities(q);
+  return p0 <= eps || p1 <= eps;
+};
