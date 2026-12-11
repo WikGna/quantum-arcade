@@ -231,7 +231,6 @@ const passObject = (run: Run, o: RoadObject): StepResult => {
 
 /** Resolve a wall reaching the ship. Pure; the measurement RNG state lives in the run. */
 const hitWall = (run: Run, wall: Wall): StepResult => {
-  if (isInvulnerable(run)) return { run, events: [] };
   const [p0, p1] = probabilities(run.qubit);
   const events: GameEvent[] = [];
   let r = run;
@@ -251,7 +250,8 @@ const hitWall = (run: Run, wall: Wall): StepResult => {
     r = { ...r, qubit: m.qubit, rngState: rng.state, slowMo: CONFIG.slowMoSeconds };
     r = burn(r, events);
   }
-  if (hit && run.mode === 'normal') {
+  // A wall always measures; invulnerability only protects the lives.
+  if (hit && run.mode === 'normal' && !isInvulnerable(run)) {
     const lives = r.lives - 1;
     events.push({ type: 'hit' });
     r = { ...r, lives, invulnerable: CONFIG.invulnerableSeconds };
