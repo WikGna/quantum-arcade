@@ -10,13 +10,13 @@ export const attachInput = (
 ): (() => void) => {
   let startX: number | null = null;
   let startY = 0;
-  let tapCandidate = false; // pressed in the bottom-left zone, not yet a swipe
+  let tapCandidate: 'H' | 'Z' | null = null; // pressed in a bottom zone half, not yet a swipe
   let pointerId: number | null = null;
 
   const onDown = (e: PointerEvent): void => {
     if (isGameOver()) {
       dispatch({ type: 'restart' });
-      tapCandidate = false;
+      tapCandidate = null;
       startX = null;
       pointerId = null;
       return;
@@ -26,24 +26,24 @@ export const attachInput = (
     pointerId = e.pointerId;
     const r = canvas.getBoundingClientRect();
     const inZone = e.clientY >= r.bottom - r.height * CONFIG.tapZoneFraction;
-    // Left half = H; right half is reserved for Z (a later slice).
-    tapCandidate = inZone && e.clientX < r.left + r.width / 2;
+    // Left half = H, right half = Z.
+    tapCandidate = !inZone ? null : e.clientX < r.left + r.width / 2 ? 'H' : 'Z';
   };
   const onMove = (e: PointerEvent): void => {
     if (startX === null || e.pointerId !== pointerId) return;
     if (Math.hypot(e.clientX - startX, e.clientY - startY) > CONFIG.tapMaxMovePx) {
-      tapCandidate = false; // moving: not a tap
+      tapCandidate = null; // moving: not a tap
     }
     if (Math.abs(e.clientX - startX) >= CONFIG.swipeThresholdPx) {
       dispatch({ type: 'X' });
-      tapCandidate = false;
+      tapCandidate = null;
       startX = null; // one action per gesture; fires without waiting for release
     }
   };
   const onUp = (e: PointerEvent): void => {
     if (e.pointerId === pointerId) {
-      if (tapCandidate && e.type === 'pointerup') dispatch({ type: 'H' });
-      tapCandidate = false;
+      if (tapCandidate && e.type === 'pointerup') dispatch({ type: tapCandidate });
+      tapCandidate = null;
       startX = null;
       pointerId = null;
     }
@@ -60,6 +60,8 @@ export const attachInput = (
       dispatch({ type: 'X' });
     } else if (e.key === 'a' || e.key === 'A' || e.key === 'j' || e.key === 'J') {
       dispatch({ type: 'H' });
+    } else if (e.key === 'd' || e.key === 'D' || e.key === 'l' || e.key === 'L') {
+      dispatch({ type: 'Z' });
     }
   };
 

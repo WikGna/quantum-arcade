@@ -39,6 +39,12 @@ export const matMul = (a: Gate, b: Gate): Gate => {
 
 const S = Math.SQRT1_2;
 
+/** Phase flip: |0> -> |0>, |1> -> -|1>. */
+export const Z: Gate = [
+  [ONE, ZERO],
+  [ZERO, complex(-1, 0)],
+];
+
 /** Hadamard: |0> -> |+>, |1> -> |->. */
 export const H: Gate = [
   [complex(S, 0), complex(S, 0)],

@@ -2,6 +2,7 @@ import { CONFIG } from '../game/config';
 import { isInvulnerable, type GameEvent, type Run } from '../game/run';
 import { en } from '../i18n/en';
 import { probabilities } from '../quantum/qubit';
+import { phaseColor, phaseSymbol } from './phase';
 import { drawHud, hudLayout } from './hud';
 
 const COLORS = {
@@ -112,14 +113,16 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
 
     // Ghosts: glowing triangle per lane, alpha ~ probability.
     const s = colW * 0.06;
-    ctx.shadowColor = COLORS.ship;
-    ctx.shadowBlur = 20;
-    ctx.fillStyle = COLORS.ship;
     const blinkOff = isInvulnerable(run) && Math.floor(run.invulnerable * 10) % 2 === 0;
     for (const i of [0, 1] as const) {
       const a = ghost[i];
       if (a < 0.01 || blinkOff) continue;
       const x = laneX[i];
+      const amp = i === 0 ? run.qubit.alpha : run.qubit.beta;
+      const color = phaseColor(amp);
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 20;
+      ctx.fillStyle = color;
       ctx.globalAlpha = Math.min(1, a);
       ctx.beginPath();
       ctx.moveTo(x, shipY - s * 1.4);
@@ -127,8 +130,27 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
       ctx.lineTo(x - s, shipY + s);
       ctx.closePath();
       ctx.fill();
+      // Sign symbol (readable without colour): dark glyph on the ghost.
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = COLORS.bg;
+      ctx.font = `bold ${Math.round(s * 1.5)}px monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(phaseSymbol(amp), x, shipY + s * 0.2);
     }
     ctx.globalAlpha = 1;
+    ctx.restore();
+
+    // Tap-zone hints: left half = H, right half = Z.
+    ctx.save();
+    ctx.globalAlpha = 0.25;
+    ctx.fillStyle = '#e8f9ff';
+    ctx.font = `bold ${Math.round(colW * 0.07)}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const hintY = cssH * (1 - CONFIG.tapZoneFraction / 2);
+    ctx.fillText(en.zones.h, colX + colW * 0.25, hintY);
+    ctx.fillText(en.zones.z, colX + colW * 0.75, hintY);
     ctx.restore();
 
     // Column edges.

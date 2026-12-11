@@ -15,6 +15,21 @@ describe('hud formatting', () => {
     minus = applyAction(minus, { type: 'H' });
     expect(formatState(minus.qubit)).toBe('|ψ⟩ = 0.71|0⟩ - 0.71|1⟩');
   });
+  it('shows the sign after Z', () => {
+    let r = applyAction(createRun(), { type: 'H' });
+    r = applyAction(r, { type: 'Z' });
+    expect(formatState(r.qubit)).toBe('|ψ⟩ = 0.71|0⟩ - 0.71|1⟩');
+    r = applyAction(r, { type: 'Z' });
+    expect(formatState(r.qubit)).toBe('|ψ⟩ = 0.71|0⟩ + 0.71|1⟩');
+  });
+  it('Z on |0> changes nothing; Z on |1> gives a leading minus-free |1> (no -0.00)', () => {
+    expect(formatState(applyAction(createRun(), { type: 'Z' }).qubit)).toBe(
+      '|ψ⟩ = 1.00|0⟩ + 0.00|1⟩',
+    );
+    let r = applyAction(createRun(), { type: 'X' });
+    r = applyAction(r, { type: 'Z' });
+    expect(formatState(r.qubit)).toBe('|ψ⟩ = 0.00|0⟩ - 1.00|1⟩');
+  });
   it('lane percentages come from probabilities', () => {
     const plus = applyAction(createRun(), { type: 'H' });
     expect(formatLanePercents(plus.qubit)).toEqual(['50%', '50%']);
