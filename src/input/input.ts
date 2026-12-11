@@ -2,13 +2,25 @@ import type { Action } from '../game/actions';
 import { CONFIG } from '../game/config';
 
 /** Wires swipe and keyboard to actions. Returns a disposer. */
-export const attachInput = (canvas: HTMLElement, dispatch: (a: Action) => void): (() => void) => {
+export const attachInput = (
+  canvas: HTMLElement,
+  dispatch: (a: Action) => void,
+  /** While true, any press (and Space/Enter) means restart instead of a game action. */
+  isGameOver: () => boolean = () => false,
+): (() => void) => {
   let startX: number | null = null;
   let startY = 0;
   let tapCandidate = false; // pressed in the bottom-left zone, not yet a swipe
   let pointerId: number | null = null;
 
   const onDown = (e: PointerEvent): void => {
+    if (isGameOver()) {
+      dispatch({ type: 'restart' });
+      tapCandidate = false;
+      startX = null;
+      pointerId = null;
+      return;
+    }
     startX = e.clientX;
     startY = e.clientY;
     pointerId = e.pointerId;
@@ -38,6 +50,11 @@ export const attachInput = (canvas: HTMLElement, dispatch: (a: Action) => void):
   };
   const onKey = (e: KeyboardEvent): void => {
     if (e.repeat) return;
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      dispatch({ type: 'restart' });
+      return;
+    }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
       dispatch({ type: 'X' });
