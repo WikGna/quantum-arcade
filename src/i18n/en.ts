@@ -1,5 +1,25 @@
-/** UI strings (English). */
+/** UI strings (English). All user-visible text lives here (and only here). */
 export const en = {
+  title: { name: 'SUPERPOSITION RUNNER', subtitle: 'be in two lanes at once' },
+  menu: {
+    play: 'Play',
+    tutorial: 'Tutorial',
+    settings: 'Settings',
+    resume: 'Resume',
+    restart: 'Restart',
+    title: 'Title',
+    retry: 'Retry',
+    back: 'Back',
+    pause: 'II',
+    paused: 'PAUSED',
+  },
+  settings: {
+    title: 'SETTINGS',
+    sound: 'Sound: {state}',
+    reduceMotion: 'Reduce motion: {state}',
+    on: 'ON',
+    off: 'OFF',
+  },
   hud: {
     laneLeft: '|0⟩ left',
     laneRight: '|1⟩ right',
@@ -15,6 +35,8 @@ export const en = {
   measure: {
     survived: 'SURVIVED',
     hit: 'HIT',
+    result: '{p}% → {outcome}',
+    tutorialHit: '{p}% → HIT (no damage in tutorial)',
   },
   road: { phase: 'φ', plus: '|+⟩', minus: '|−⟩', life: '+1' },
   detect: { detected: 'DETECTED', missed: 'MISSED', life: '+1 LIFE' },
@@ -25,8 +47,7 @@ export const en = {
     score: 'Score',
     best: 'Best',
     newBest: 'NEW BEST',
-    retry: 'Tap / Space to retry',
-    tutorial: 'T: Tutorial',
+    retryHint: 'Tap anywhere / Space to retry',
   },
   tutorial: {
     lane: 'Swipe / ← → to switch lanes (X)',
@@ -37,3 +58,7 @@ export const en = {
     complete: 'Tutorial complete!',
   },
 } as const;
+
+/** Widen literal types to `string` recursively: the shape every translation must match. */
+type Widen<T> = T extends string ? string : { readonly [K in keyof T]: Widen<T[K]> };
+export type Strings = Widen<typeof en>;
