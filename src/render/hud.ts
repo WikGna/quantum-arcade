@@ -4,6 +4,7 @@ import { hCooldownRemaining, type Run } from '../game/run';
 import { multiplierOf, totalScore, type Score } from '../game/score';
 import { en } from '../i18n/en';
 import { probabilities, type Qubit } from '../quantum/qubit';
+import { displayAmplitudes } from './phase';
 
 /** Avoid printing "-0.00". */
 const fmt = (x: number): string => {
@@ -11,10 +12,11 @@ const fmt = (x: number): string => {
   return x < 0 && s !== '0.00' ? `-${s}` : s;
 };
 
-/** `|ψ⟩ = 0.71|0⟩ + 0.71|1⟩`; v1 amplitudes are real (imaginary parts ignored). */
+/** `|ψ⟩ = 0.71|0⟩ + 0.71|1⟩`; v1 amplitudes are real. Global phase is normalised away. */
 export const formatState = (q: Qubit): string => {
-  const a = fmt(q.alpha.re);
-  const b = fmt(q.beta.re);
+  const [da, db] = displayAmplitudes(q);
+  const a = fmt(da.re);
+  const b = fmt(db.re);
   const sign = b.startsWith('-') ? '-' : '+';
   return `|ψ⟩ = ${a}|0⟩ ${sign} ${b.replace('-', '')}|1⟩`;
 };
@@ -52,27 +54,64 @@ export interface HudLayout {
 // Rows: score, pool, coherence label+bar, |ψ⟩, lane %, H label+bar, lives.
 // The last text row (lives) starts at 10.5·fs and is fs tall; pad top and bottom.
 const heightFor = (fontPx: number): number => Math.ceil(fontPx * 11.5 + 18);
+// Compact: score|lives row, |ψ⟩ row, two thin bars.
+const compactHeightFor = (fontPx: number): number => Math.ceil(fontPx * 2.9 + 24);
 
 export const hudLayout = (colX: number, colW: number): HudLayout => {
   const sideW = Math.min(280, colX - 16);
   if (sideW >= 200) {
     return { mode: 'side', x: colX - sideW - 8, y: 16, w: sideW, h: heightFor(15), fontPx: 15 };
   }
-  const fontPx = Math.max(11, Math.min(18, (colW - 16) / 22));
-  return { mode: 'top', x: colX + 8, y: 8, w: colW - 16, h: heightFor(fontPx), fontPx };
+  const fontPx = Math.max(11, Math.min(16, (colW - 16) / 24));
+  return { mode: 'top', x: colX + 8, y: 6, w: colW - 16, h: compactHeightFor(fontPx), fontPx };
+};
+
+const drawCompactHud = (ctx: CanvasRenderingContext2D, run: Run, l: HudLayout): void => {
+  const fs = l.fontPx;
+  const pad = 8;
+  const inner = l.w - 2 * pad;
+  const frac = hCooldownFraction(run);
+  const low = isCoherenceLow(run.coherence);
+  ctx.fillStyle = '#e8f9ff';
+  ctx.font = `${fs}px monospace`;
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+  ctx.fillText(formatScore(run.score), l.x + pad, l.y + 5, inner * 0.55);
+  ctx.fillStyle = '#ff5c7a';
+  ctx.textAlign = 'right';
+  ctx.fillText(formatLives(run.lives), l.x + l.w - pad, l.y + 5, inner * 0.43);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#e8f9ff';
+  ctx.fillText(formatState(run.qubit), l.x + pad, l.y + 5 + fs * 1.4, inner);
+  const barH = 4;
+  const by = l.y + 5 + fs * 2.8 + 4;
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  ctx.fillRect(l.x + pad, by, inner, barH);
+  ctx.fillRect(l.x + pad, by + barH + 3, inner, barH);
+  ctx.globalAlpha = low ? 0.55 + 0.45 * Math.sin(run.time * 12) ** 2 : 1;
+  ctx.fillStyle = low ? '#ff3355' : '#4dff9a';
+  ctx.fillRect(l.x + pad, by, inner * coherenceFraction(run.coherence), barH);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = frac > 0 ? '#ff3df2' : '#19e6ff';
+  ctx.fillRect(l.x + pad, by + barH + 3, inner * (1 - frac), barH);
 };
 
 /** Draws the HUD purely from engine state. */
 export const drawHud = (ctx: CanvasRenderingContext2D, run: Run, l: HudLayout): void => {
-  const [p0, p1] = formatLanePercents(run.qubit);
-  const frac = hCooldownFraction(run);
-  const fs = l.fontPx;
   ctx.save();
   ctx.shadowBlur = 0;
-  ctx.fillStyle = 'rgba(5,6,15,0.7)';
+  ctx.fillStyle = 'rgba(5,6,15,0.6)';
   ctx.fillRect(l.x, l.y, l.w, l.h);
   ctx.strokeStyle = '#7a2cff';
   ctx.strokeRect(l.x, l.y, l.w, l.h);
+  if (l.mode === 'top') {
+    drawCompactHud(ctx, run, l);
+    ctx.restore();
+    return;
+  }
+  const [p0, p1] = formatLanePercents(run.qubit);
+  const frac = hCooldownFraction(run);
+  const fs = l.fontPx;
   ctx.fillStyle = '#e8f9ff';
   ctx.font = `${fs}px monospace`;
   ctx.textBaseline = 'top';

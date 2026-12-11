@@ -29,6 +29,7 @@ import { sfxForAction, sfxForEvents } from './audio/sfx';
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const renderer = createRenderer(canvas);
 window.addEventListener('resize', () => renderer.resize());
+window.visualViewport?.addEventListener('resize', () => renderer.resize());
 
 const prefersReducedMotion =
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;

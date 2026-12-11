@@ -3,7 +3,7 @@ import { isInvulnerable, type GameEvent, type Run } from '../game/run';
 import { en } from '../i18n/en';
 import { format } from '../i18n/format';
 import { probabilities } from '../quantum/qubit';
-import { phaseColor, phaseSymbol } from './phase';
+import { displayAmplitudes, phaseColor, phaseSymbol } from './phase';
 import { totalScore } from '../game/score';
 import { drawHud, hudLayout } from './hud';
 import { effectsFor, shakeAmplitude } from './effects';
@@ -156,8 +156,11 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
 
   const resize = (): void => {
     const dpr = window.devicePixelRatio || 1;
-    cssW = window.innerWidth;
-    cssH = window.innerHeight;
+    const vv = window.visualViewport;
+    cssW = Math.round(vv?.width ?? window.innerWidth);
+    cssH = Math.round(vv?.height ?? window.innerHeight);
+    canvas.style.width = `${cssW}px`;
+    canvas.style.height = `${cssH}px`;
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -439,7 +442,7 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
         const a = ghost[i];
         if (a < 0.01 || blinkOff) continue;
         const x = i === 0 ? laneX0 : laneX1;
-        const amp0 = i === 0 ? run.qubit.alpha : run.qubit.beta;
+        const amp0 = displayAmplitudes(run.qubit)[i];
         const color = phaseColor(amp0);
         glow(x, shipY, s * 2.6, s * 2.6, color, Math.min(1, a) * 0.7);
         ctx.globalAlpha = Math.min(1, a);
@@ -487,10 +490,15 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
     const cx = colX + colW / 2;
     const textMax = colW - 16;
 
-    if (!isMenuBg) {
+    const overlayOver = ui.screen === 'paused' || ui.screen === 'gameOver';
+    if (!isMenuBg && !(overlayOver && layout.mode === 'top')) {
       drawHud(ctx, run, layout);
     }
 
+    const pauseBottom = (): number => {
+      const pr = pauseButtonRect(colX, colW, layout.mode === 'top' ? layout.y + layout.h : 4);
+      return pr.y + pr.h;
+    };
     if (live) {
       const r = pauseButtonRect(colX, colW, layout.mode === 'top' ? layout.y + layout.h : 4);
       ctx.save();
@@ -546,8 +554,9 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
       ctx.font = bold(Math.round(colW * 0.055));
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
+      const hintTop = pauseBottom() + 8 + colW * 0.04;
       ui.hint.split('\n').forEach((line, i) => {
-        ctx.fillText(line, cx, cssH * 0.22 + i * colW * 0.08, textMax);
+        ctx.fillText(line, cx, hintTop + i * colW * 0.08, textMax);
       });
       ctx.restore();
     }
