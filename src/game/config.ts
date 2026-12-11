@@ -18,4 +18,22 @@ export const CONFIG = {
   tapMaxMovePx: 10,
   /** Max logical width/height ratio of the portrait column. */
   columnAspect: 9 / 16,
+  /** Starting lives. */
+  lives: 3,
+  /** Invulnerability after a hit (s). */
+  invulnerableSeconds: 1.5,
+  /** Real-time length of the measurement slow-mo (s). */
+  slowMoSeconds: 0.4,
+  /** Game-time factor during slow-mo. */
+  slowMoScale: 0.3,
+  /** Distance of the first wall (m). */
+  firstWallDistance: 40,
+  /** Walls are spawned this far ahead of the ship (m). */
+  wallHorizon: 60,
+  /** Spare reaction time on top of the H cooldown in the minimum wall gap (s). */
+  wallReactionSeconds: 0.4,
+  /** Extra random gap, up to this many seconds of travel, on top of the minimum. */
+  wallExtraSeconds: 1.6,
+  /** Seconds after game over before a restart is accepted (avoids accidental taps). */
+  restartDelaySeconds: 0.4,
 } as const;
