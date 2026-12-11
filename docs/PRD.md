@@ -10,6 +10,7 @@ Informatyka kwantowa jest zwykle tłumaczona wzorami i diagramami, przez co supe
 **Cel (hybryda):** przede wszystkim ma być fajnie i „jeszcze raz”, ale każda mechanika jest wierna fizyce. Zrozumienie przychodzi przy okazji, bo optymalna gra wymaga intuicji kwantowej.
 
 **Miara sukcesu v1:**
+
 - Osoba znająca podstawy (jak Lena) po kilku runach świadomie używa HH i HZH, żeby przejść przez superpozycję bez rzutu monetą.
 - Run trwa 1–5 minut, a restart to jeden tap.
 - Gra działa płynnie (60 fps) na przeciętnym telefonie i na desktopie.
@@ -37,12 +38,12 @@ Jeden tryb: nieskończony run z high score. Jeden kubit, dwa tory, bramki X, H i
 
 ### 3.2 Statek i sterowanie
 
-| Akcja | Telefon | Klawiatura |
-|---|---|---|
-| X | swipe w lewo lub w prawo | ← / → |
-| H | tap w lewej połowie dolnej strefy | A lub J |
-| Z | tap w prawej połowie dolnej strefy | D lub L |
-| Pauza | przycisk w rogu | Esc lub P |
+| Akcja | Telefon                            | Klawiatura |
+| ----- | ---------------------------------- | ---------- |
+| X     | swipe w lewo lub w prawo           | ← / →      |
+| H     | tap w lewej połowie dolnej strefy  | A lub J    |
+| Z     | tap w prawej połowie dolnej strefy | D lub L    |
+| Pauza | przycisk w rogu                    | Esc lub P  |
 
 - Każda akcja działa natychmiast, bez rozróżniania tapu od przytrzymania.
 - H ma krótki cooldown (≈0,5 s), który jest widoczny na HUD-zie.
@@ -168,15 +169,15 @@ src/
 
 Wartości startowe, które zmienimy po testach:
 
-| Parametr | Start |
-|---|---|
-| Cooldown H | 0,5 s |
-| Pojemność koherencji | 4 s |
-| Progi mnożnika (×2, ×4) | 1,5 s / 3 s w superpozycji |
-| Slow-mo przy pomiarze | 0,4 s |
-| Nietykalność po trafieniu | 1,5 s |
-| Pickup życia | ≈co 1000 m |
-| Dystans wejścia pól fazowych / detektorów | ≈500 m / ≈1200 m |
+| Parametr                                  | Start                      |
+| ----------------------------------------- | -------------------------- |
+| Cooldown H                                | 0,5 s                      |
+| Pojemność koherencji                      | 4 s                        |
+| Progi mnożnika (×2, ×4)                   | 1,5 s / 3 s w superpozycji |
+| Slow-mo przy pomiarze                     | 0,4 s                      |
+| Nietykalność po trafieniu                 | 1,5 s                      |
+| Pickup życia                              | ≈co 1000 m                 |
+| Dystans wejścia pól fazowych / detektorów | ≈500 m / ≈1200 m           |
 
 ## 10. Otwarte kwestie
 
