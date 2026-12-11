@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { bankPerfect, burnPool, createScore, earnDistance, multiplierOf, totalScore } from './score';
+import {
+  bankPerfect,
+  burnPool,
+  createScore,
+  earnDistance,
+  multiplierOf,
+  totalScore,
+} from './score';
 
 describe('score', () => {
   it('multiplier thresholds 1.5s and 3s', () => {
