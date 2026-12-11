@@ -45,7 +45,7 @@ describe('Z action', () => {
   it('H, Z, H survives a wall on lane 0 with no measurement event', () => {
     for (let seed = 1; seed <= 20; seed++) {
       let r = hzh(seed);
-      r = { ...r, walls: [{ lane: 0, distance: r.distance + 0.01 }] };
+      r = { ...r, objects: [{ kind: 'wall', lane: 0, distance: r.distance + 0.01 }] };
       const events: GameEvent[] = [];
       for (let i = 0; i < 10; i++) {
         const s = stepRunWithEvents(r, DT);
@@ -54,7 +54,7 @@ describe('Z action', () => {
       }
       expect(events).toEqual([]);
       expect(r.lives).toBe(CONFIG.lives);
-      expect(r.walls).toHaveLength(0);
+      expect(r.objects).toHaveLength(0);
     }
   });
 });

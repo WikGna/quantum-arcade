@@ -16,6 +16,8 @@ export const en = {
     survived: 'SURVIVED',
     hit: 'HIT',
   },
+  road: { phase: 'φ', plus: '|+⟩', minus: '|−⟩', life: '+1' },
+  detect: { detected: 'DETECTED', missed: 'MISSED', life: '+1 LIFE' },
   perfect: { title: 'PERFECT INTERFERENCE', decohered: 'DECOHERED' },
   gameOver: {
     title: 'GAME OVER',

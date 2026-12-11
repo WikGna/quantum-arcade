@@ -44,8 +44,28 @@ export const CONFIG = {
   perfectBonus: 100,
   /** Coherence capacity (game s of superposition). */
   coherenceMax: 4,
-  /** Coherence drained per game second in superposition (S6 may raise it per level). */
+  /** Base coherence drained per game second in superposition (tier 0). */
   coherenceDrainRate: 1,
+  /** Higher drain rates from a given distance (m); ascending. */
+  drainTiers: [
+    { from: 1500, rate: 1.25 },
+    { from: 3000, rate: 1.5 },
+    { from: 5000, rate: 1.8 },
+  ],
+  /** Speed cap (m/s) and acceleration per metre travelled. */
+  maxSpeed: 20,
+  speedPerMetre: 0.003,
+  /** Phase fields appear from this distance (m). */
+  phaseFieldStart: 500,
+  /** Detectors appear from this distance (m). */
+  detectorStart: 1200,
+  /** Approximate distance between life pickups (m); only spawned below max lives. */
+  lifeInterval: 1000,
+  /** Chance an eligible slot becomes a detector / a phase field (disjoint roll ranges). */
+  detectorChance: 0.18,
+  phaseChance: 0.28,
+  /** Detector hit bonus, multiplied by the current multiplier. */
+  detectorBonus: 500,
   /** Coherence regenerated per game second in a basis state. */
   coherenceRegenRate: 1,
   /** Coherence bar pulses below this fraction. */

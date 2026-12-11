@@ -40,3 +40,6 @@ export const burnPool = (s: Score): { score: Score; lost: number } => ({
   score: { banked: s.banked, pool: 0, superTime: 0 },
   lost: s.pool,
 });
+
+/** Add points straight to `banked` (e.g. a detector bonus); the pool and multiplier are untouched. */
+export const addBanked = (s: Score, points: number): Score => ({ ...s, banked: s.banked + points });

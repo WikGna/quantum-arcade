@@ -1,13 +1,31 @@
 import { H, X, Z } from '../quantum/gates';
 import { applyGate, isBasis, probabilities, zero, type Qubit } from '../quantum/qubit';
 import { abs2 } from '../quantum/complex';
-import { measureZ } from '../quantum/measure';
+import { measureX, measureZ } from '../quantum/measure';
 import { createRng } from '../quantum/rng';
-import { createSpawner, spawnAhead, type Spawner, type Wall } from './walls';
+import {
+  createSpawner,
+  spawnAhead,
+  type LifePickup,
+  type PhaseField,
+  type Detector,
+  type RoadObject,
+  type Spawner,
+  type Wall,
+} from './road';
+import { drainRateAt, speedAt } from './difficulty';
 import type { Action } from './actions';
 import { CONFIG } from './config';
 import { stepCoherence } from './coherence';
-import { bankPerfect, burnPool, createScore, earnDistance, type Score } from './score';
+import {
+  addBanked,
+  bankPerfect,
+  multiplierOf,
+  burnPool,
+  createScore,
+  earnDistance,
+  type Score,
+} from './score';
 
 export type Lane = 0 | 1;
 
@@ -21,8 +39,8 @@ export interface Run {
   readonly qubit: Qubit;
   /** Seconds of run time until H may be used again (0 = ready). */
   readonly hCooldown: number;
-  /** Upcoming walls, ordered by distance (passed walls are removed). */
-  readonly walls: readonly Wall[];
+  /** Upcoming road objects, ordered by distance (passed objects are removed). */
+  readonly objects: readonly RoadObject[];
   readonly spawner: Spawner;
   /** Measurement RNG state (mulberry32); see quantum/rng.ts. */
   readonly rngState: number;
@@ -56,6 +74,17 @@ export type GameEvent =
   | { readonly type: 'perfectInterference'; readonly bonus: number; readonly banked: number }
   /** A measurement burnt a non-empty pool. Emitted after `measured` / `decohered`. */
   | { readonly type: 'poolLost'; readonly amount: number }
+  /** The ship passed a phase field: the amplitude of `lane` was multiplied by -1. */
+  | { readonly type: 'phaseFlipped'; readonly lane: Lane }
+  /** The ship passed a detector (X measurement, no pool burn); `bonus` is 0 on a miss. */
+  | {
+      readonly type: 'detected';
+      readonly expected: '+' | '-';
+      readonly outcome: '+' | '-';
+      readonly success: boolean;
+      readonly bonus: number;
+    }
+  | { readonly type: 'lifeGained'; readonly lives: number }
   | { readonly type: 'gameOver' };
 
 /** New run. The seed comes from the caller (main.ts), never from Date/Math.random here. */
@@ -65,7 +94,7 @@ export const createRun = (seed = 1): Run => ({
   time: 0,
   qubit: zero(),
   hCooldown: 0,
-  walls: [],
+  objects: [],
   spawner: createSpawner(seed),
   rngState: (seed ^ 0x9e3779b9) >>> 0,
   lives: CONFIG.lives,
@@ -146,6 +175,57 @@ const burn = (run: Run, events: GameEvent[]): Run => {
   return { ...run, score };
 };
 
+const passPhase = (run: Run, f: PhaseField): StepResult => {
+  const neg = (c: { re: number; im: number }): { re: number; im: number } => ({
+    re: -c.re,
+    im: -c.im,
+  });
+  const q = run.qubit;
+  const qubit =
+    f.lane === 0 ? { alpha: neg(q.alpha), beta: q.beta } : { alpha: q.alpha, beta: neg(q.beta) };
+  return { run: { ...run, qubit }, events: [{ type: 'phaseFlipped', lane: f.lane }] };
+};
+
+/** X-basis measurement: a reward mechanic, so no pool burn and no multiplier reset. */
+const passDetector = (run: Run, det: Detector): StepResult => {
+  const rng = createRng(run.rngState);
+  const m = measureX(run.qubit, rng);
+  const success = m.outcome === det.expected;
+  const bonus = success ? CONFIG.detectorBonus * multiplierOf(run.score) : 0;
+  return {
+    run: {
+      ...run,
+      qubit: m.qubit,
+      rngState: rng.state,
+      score: success ? addBanked(run.score, bonus) : run.score,
+    },
+    events: [{ type: 'detected', expected: det.expected, outcome: m.outcome, success, bonus }],
+  };
+};
+
+/** Collected only in a basis state in the pickup's lane; superposition misses it. */
+const passLife = (run: Run, p: LifePickup): StepResult => {
+  const [p0, p1] = probabilities(run.qubit);
+  if (!isBasis(run.qubit) || (p1 > p0 ? 1 : 0) !== p.lane || run.lives >= CONFIG.lives) {
+    return { run, events: [] };
+  }
+  const lives = run.lives + 1;
+  return { run: { ...run, lives }, events: [{ type: 'lifeGained', lives }] };
+};
+
+const passObject = (run: Run, o: RoadObject): StepResult => {
+  switch (o.kind) {
+    case 'wall':
+      return hitWall(run, o);
+    case 'phase':
+      return passPhase(run, o);
+    case 'detector':
+      return passDetector(run, o);
+    case 'life':
+      return passLife(run, o);
+  }
+};
+
 /** Resolve a wall reaching the ship. Pure; the measurement RNG state lives in the run. */
 const hitWall = (run: Run, wall: Wall): StepResult => {
   if (isInvulnerable(run)) return { run, events: [] };
@@ -181,7 +261,7 @@ const hitWall = (run: Run, wall: Wall): StepResult => {
 };
 
 /**
- * Order: score/coherence update, decoherence, then walls.
+ * Order: score/coherence update, decoherence, then road objects.
  * Advance by a fixed REAL dt (seconds) and report events.
  * Game time advances by dt * timeScale(run); invulnerability/slow-mo timers use real dt.
  * Does nothing when the run is over except counting `overTime`.
@@ -191,7 +271,7 @@ export const stepRunWithEvents = (run: Run, dt: number): StepResult => {
     return { run: { ...run, overTime: run.overTime + dt }, events: [] };
   const gdt = dt * timeScale(run);
   const distance = run.distance + run.speed * gdt;
-  const spawned = spawnAhead(run.spawner, distance + CONFIG.wallHorizon, run.speed);
+  const spawned = spawnAhead(run.spawner, distance + CONFIG.wallHorizon, run.speed, run.lives);
   let r: Run = {
     ...run,
     time: run.time + gdt,
@@ -199,7 +279,8 @@ export const stepRunWithEvents = (run: Run, dt: number): StepResult => {
     hCooldown: Math.max(0, run.hCooldown - gdt),
     invulnerable: Math.max(0, run.invulnerable - dt),
     slowMo: Math.max(0, run.slowMo - dt),
-    walls: spawned.walls.length ? [...run.walls, ...spawned.walls] : run.walls,
+    speed: speedAt(distance),
+    objects: spawned.objects.length ? [...run.objects, ...spawned.objects] : run.objects,
     spawner: spawned.spawner,
   };
   const events: GameEvent[] = [];
@@ -208,7 +289,7 @@ export const stepRunWithEvents = (run: Run, dt: number): StepResult => {
   r = {
     ...r,
     score: earnDistance(run.score, distance - run.distance, gdt, inSuper),
-    coherence: stepCoherence(run.coherence, inSuper, gdt),
+    coherence: stepCoherence(run.coherence, inSuper, gdt, drainRateAt(run.distance)),
   };
   // Decoherence first, so a wall reached in the same step sees the collapsed state.
   if (inSuper && r.coherence <= 0) {
@@ -220,12 +301,12 @@ export const stepRunWithEvents = (run: Run, dt: number): StepResult => {
   }
   while (
     r.status === 'playing' &&
-    r.walls.length > 0 &&
-    (r.walls[0] as Wall).distance <= distance
+    r.objects.length > 0 &&
+    (r.objects[0] as RoadObject).distance <= distance
   ) {
-    const wall = r.walls[0] as Wall;
-    r = { ...r, walls: r.walls.slice(1) };
-    const res = hitWall(r, wall);
+    const obj = r.objects[0] as RoadObject;
+    r = { ...r, objects: r.objects.slice(1) };
+    const res = passObject(r, obj);
     r = res.run;
     events.push(...res.events);
   }
