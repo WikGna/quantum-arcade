@@ -17,6 +17,10 @@ export const formatState = (q: Qubit): string => {
   return `|ψ⟩ = ${a}|0⟩ ${sign} ${b.replace('-', '')}|1⟩`;
 };
 
+/** `Lives ♥♥♡` */
+export const formatLives = (lives: number, max: number = CONFIG.lives): string =>
+  `${en.hud.lives} ${'♥'.repeat(Math.max(0, lives))}${'♡'.repeat(Math.max(0, max - lives))}`;
+
 export const formatLanePercents = (q: Qubit): readonly [string, string] => {
   const [p0, p1] = probabilities(q);
   return [`${Math.round(p0 * 100)}%`, `${Math.round(p1 * 100)}%`];
@@ -36,7 +40,7 @@ export interface HudLayout {
   readonly fontPx: number;
 }
 
-const heightFor = (fontPx: number): number => Math.ceil(fontPx * 4.5 + 22);
+const heightFor = (fontPx: number): number => Math.ceil(fontPx * 6 + 22);
 
 export const hudLayout = (colX: number, colW: number): HudLayout => {
   const sideW = Math.min(280, colX - 16);
@@ -71,6 +75,8 @@ export const drawHud = (ctx: CanvasRenderingContext2D, run: Run, l: HudLayout): 
   const barW = l.w - 2 * pad;
   ctx.fillStyle = '#19e6ff';
   ctx.fillText(frac > 0 ? en.hud.hCooldown : en.hud.hReady, l.x + pad, barY);
+  ctx.fillStyle = '#ff5c7a';
+  ctx.fillText(formatLives(run.lives), l.x + pad, barY + fs * 2.4);
   ctx.fillStyle = 'rgba(255,255,255,0.15)';
   ctx.fillRect(l.x + pad, barY + fs * 1.3, barW, 6);
   ctx.fillStyle = frac > 0 ? '#ff3df2' : '#19e6ff';

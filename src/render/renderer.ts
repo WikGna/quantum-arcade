@@ -1,14 +1,23 @@
 import { CONFIG } from '../game/config';
-import type { Run } from '../game/run';
+import { isInvulnerable, type GameEvent, type Run } from '../game/run';
+import { en } from '../i18n/en';
 import { probabilities } from '../quantum/qubit';
 import { drawHud, hudLayout } from './hud';
 
-const COLORS = { bg: '#05060f', lane: '#19e6ff', grid: '#7a2cff', ship: '#ff3df2' };
+const COLORS = {
+  bg: '#05060f',
+  lane: '#19e6ff',
+  grid: '#7a2cff',
+  ship: '#ff3df2',
+  wall: '#ff5c1a',
+  good: '#4dff9a',
+  bad: '#ff3355',
+};
 const LANE_SPACING = 8; // metres between scrolling lines
 
 export interface Renderer {
   resize(): void;
-  draw(run: Run, frameSeconds: number): void;
+  draw(run: Run, frameSeconds: number, events?: readonly GameEvent[]): void;
 }
 
 export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
@@ -20,6 +29,10 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
   // The ship IS the two ghosts: lane i is drawn with alpha ~ p_i (p=1 looks like a plain ship).
   const ghost: [number, number] = [1, 0];
 
+  // Measurement result banner (real seconds left); set from 'measured' events.
+  let banner: { text: string; good: boolean; ttl: number } | null = null;
+  const BANNER_SECONDS = 1.2;
+
   const resize = (): void => {
     const dpr = window.devicePixelRatio || 1;
     cssW = window.innerWidth;
@@ -29,7 +42,17 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
 
-  const draw = (run: Run, frameSeconds: number): void => {
+  const draw = (run: Run, frameSeconds: number, events: readonly GameEvent[] = []): void => {
+    for (const e of events) {
+      if (e.type === 'measured') {
+        const msg = e.survived ? en.measure.survived : en.measure.hit;
+        banner = {
+          text: `${Math.round(e.p * 100)}% → ${msg}`,
+          good: e.survived,
+          ttl: BANNER_SECONDS,
+        };
+      }
+    }
     // Portrait column centred in the window.
     const colW = Math.min(cssW, cssH * CONFIG.columnAspect);
     const colX = (cssW - colW) / 2;
@@ -76,14 +99,26 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
       ctx.stroke();
     }
 
+    // Walls: neon blocks across one lane.
+    const wallW = colW * 0.34;
+    ctx.fillStyle = COLORS.wall;
+    ctx.shadowColor = COLORS.wall;
+    ctx.shadowBlur = 18;
+    for (const w of run.walls) {
+      const y = shipY - (w.distance - run.distance) * pxPerMetre;
+      if (y < -40 || y > cssH + 40) continue;
+      ctx.fillRect(laneX[w.lane] - wallW / 2, y - 10, wallW, 20);
+    }
+
     // Ghosts: glowing triangle per lane, alpha ~ probability.
     const s = colW * 0.06;
     ctx.shadowColor = COLORS.ship;
     ctx.shadowBlur = 20;
     ctx.fillStyle = COLORS.ship;
+    const blinkOff = isInvulnerable(run) && Math.floor(run.invulnerable * 10) % 2 === 0;
     for (const i of [0, 1] as const) {
       const a = ghost[i];
-      if (a < 0.01) continue;
+      if (a < 0.01 || blinkOff) continue;
       const x = laneX[i];
       ctx.globalAlpha = Math.min(1, a);
       ctx.beginPath();
@@ -103,6 +138,48 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
     ctx.globalAlpha = 1;
 
     drawHud(ctx, run, hudLayout(colX, colW));
+
+    if (banner) {
+      banner.ttl -= frameSeconds;
+      if (banner.ttl <= 0) banner = null;
+    }
+    if (banner) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, banner.ttl / 0.3);
+      ctx.fillStyle = banner.good ? COLORS.good : COLORS.bad;
+      ctx.shadowColor = ctx.fillStyle;
+      ctx.shadowBlur = 16;
+      ctx.font = `bold ${Math.round(colW * 0.075)}px monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(banner.text, colX + colW / 2, cssH * 0.45, colW - 16);
+      ctx.restore();
+    }
+
+    if (run.status === 'gameOver') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(5,6,15,0.78)';
+      ctx.fillRect(colX, 0, colW, cssH);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = COLORS.bad;
+      ctx.shadowBlur = 20;
+      ctx.fillStyle = COLORS.bad;
+      ctx.font = `bold ${Math.round(colW * 0.11)}px monospace`;
+      ctx.fillText(en.gameOver.title, colX + colW / 2, cssH * 0.38, colW - 16);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#e8f9ff';
+      ctx.font = `${Math.round(colW * 0.06)}px monospace`;
+      ctx.fillText(
+        `${en.gameOver.distance}: ${Math.floor(run.distance)} m`,
+        colX + colW / 2,
+        cssH * 0.48,
+        colW - 16,
+      );
+      ctx.fillStyle = COLORS.lane;
+      ctx.fillText(en.gameOver.retry, colX + colW / 2, cssH * 0.58, colW - 16);
+      ctx.restore();
+    }
   };
 
   resize();

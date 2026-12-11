@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyAction, createRun, stepRun } from '../game/run';
-import { formatLanePercents, formatState, hCooldownFraction } from './hud';
+import { formatLanePercents, formatLives, formatState, hCooldownFraction } from './hud';
 
 describe('hud formatting', () => {
   it('formats basis states', () => {
@@ -24,5 +24,13 @@ describe('hud formatting', () => {
     expect(hCooldownFraction(r)).toBeCloseTo(1, 9);
     expect(hCooldownFraction(createRun())).toBe(0);
     expect(hCooldownFraction(stepRun(r, 0.25))).toBeCloseTo(0.5, 6);
+  });
+});
+
+describe('lives', () => {
+  it('formats lives as hearts', () => {
+    expect(formatLives(3)).toBe('Lives ♥♥♥');
+    expect(formatLives(1)).toBe('Lives ♥♡♡');
+    expect(formatLives(0)).toBe('Lives ♡♡♡');
   });
 });
