@@ -142,3 +142,16 @@ export const stepTutorial = (
   }
   return { tutorial, events: stepped.events };
 };
+
+/**
+ * Which hint string to show: the instruction ('hadamard') until the ship is actually in
+ * superposition, then the confirmation + measurement hint ('measure'). Never announces an
+ * effect before it has happened.
+ */
+export const tutorialHintKey = (
+  t: Tutorial,
+): 'lane' | 'hadamard' | 'measure' | 'interference' | 'hzh' | 'complete' => {
+  if (t.step === 'done') return 'complete';
+  if (t.step === 'measure') return inSuperposition(t.run) ? 'measure' : 'hadamard';
+  return t.step;
+};

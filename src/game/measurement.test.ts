@@ -121,3 +121,35 @@ describe('lives, invulnerability, game over', () => {
     expect(r.objects.length + (r.lives < CONFIG.lives ? 1 : 0)).toBeGreaterThan(0);
   });
 });
+
+describe('measurement during invulnerability', () => {
+  const invulnerableRun = (): Run => ({ ...noSpawn(createRun(3)), invulnerable: 1 });
+
+  it('a superposed ship is still measured: collapse, pool burnt, multiplier reset, no life lost', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const base = applyAction({ ...invulnerableRun(), rngState: seed }, { type: 'H' });
+      const r = withWall(
+        { ...base, score: { banked: 5, pool: 50, superTime: 5 }, coherence: base.coherence },
+        1,
+      );
+      const s = tick(r, 3);
+      const m = s.events.find((e) => e.type === 'measured');
+      expect(m).toBeDefined();
+      expect(isBasis(s.run.qubit)).toBe(true);
+      expect(s.run.score.pool).toBe(0);
+      expect(s.run.score.superTime).toBe(0);
+      expect(s.run.score.banked).toBeGreaterThanOrEqual(5);
+      expect(s.events.some((e) => e.type === 'poolLost')).toBe(true);
+      expect(s.events.some((e) => e.type === 'hit')).toBe(false);
+      expect(s.run.lives).toBe(CONFIG.lives);
+      expect(s.run.slowMo).toBeGreaterThan(0);
+    }
+  });
+
+  it('a basis ship passes the wall untouched', () => {
+    const s = tick(withWall(invulnerableRun(), 0), 3);
+    expect(s.events).toEqual([]);
+    expect(s.run.lives).toBe(CONFIG.lives);
+    expect(s.run.objects).toHaveLength(0);
+  });
+});
