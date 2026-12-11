@@ -54,6 +54,8 @@ export interface Run {
   /** Coherence in game seconds, 0..CONFIG.coherenceMax; see game/coherence.ts. */
   readonly coherence: number;
   readonly status: 'playing' | 'gameOver';
+  /** 'tutorial': walls never cost a life and coherence does not drain; see game/tutorial.ts. */
+  readonly mode: 'normal' | 'tutorial';
   /** Real seconds since game over (0 while playing). */
   readonly overTime: number;
 }
@@ -88,7 +90,7 @@ export type GameEvent =
   | { readonly type: 'gameOver' };
 
 /** New run. The seed comes from the caller (main.ts), never from Date/Math.random here. */
-export const createRun = (seed = 1): Run => ({
+export const createRun = (seed = 1, mode: 'normal' | 'tutorial' = 'normal'): Run => ({
   distance: 0,
   speed: CONFIG.baseSpeed,
   time: 0,
@@ -103,6 +105,7 @@ export const createRun = (seed = 1): Run => ({
   score: createScore(),
   coherence: CONFIG.coherenceMax,
   status: 'playing',
+  mode,
   overTime: 0,
 });
 
@@ -248,7 +251,7 @@ const hitWall = (run: Run, wall: Wall): StepResult => {
     r = { ...r, qubit: m.qubit, rngState: rng.state, slowMo: CONFIG.slowMoSeconds };
     r = burn(r, events);
   }
-  if (hit) {
+  if (hit && run.mode === 'normal') {
     const lives = r.lives - 1;
     events.push({ type: 'hit' });
     r = { ...r, lives, invulnerable: CONFIG.invulnerableSeconds };
@@ -289,7 +292,10 @@ export const stepRunWithEvents = (run: Run, dt: number): StepResult => {
   r = {
     ...r,
     score: earnDistance(run.score, distance - run.distance, gdt, inSuper),
-    coherence: stepCoherence(run.coherence, inSuper, gdt, drainRateAt(run.distance)),
+    coherence:
+      run.mode === 'tutorial'
+        ? run.coherence
+        : stepCoherence(run.coherence, inSuper, gdt, drainRateAt(run.distance)),
   };
   // Decoherence first, so a wall reached in the same step sees the collapsed state.
   if (inSuper && r.coherence <= 0) {

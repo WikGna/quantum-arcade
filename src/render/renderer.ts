@@ -18,6 +18,8 @@ const COLORS = {
   life: '#4dff9a',
   bad: '#ff3355',
 };
+/** Vertical position (fraction of height) of the game over Tutorial button. */
+export const GAME_OVER_TUTORIAL_Y = 0.8;
 const LANE_SPACING = 8; // metres between scrolling lines
 
 /** High score info for the game over screen (storage lives in main.ts). */
@@ -28,7 +30,14 @@ export interface BestInfo {
 
 export interface Renderer {
   resize(): void;
-  draw(run: Run, frameSeconds: number, events?: readonly GameEvent[], best?: BestInfo): void;
+  draw(
+    run: Run,
+    frameSeconds: number,
+    events?: readonly GameEvent[],
+    best?: BestInfo,
+    /** Tutorial hint text (lines separated by \n), drawn near the top of the play column. */
+    hint?: string,
+  ): void;
 }
 
 export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
@@ -61,6 +70,7 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
     frameSeconds: number,
     events: readonly GameEvent[] = [],
     bestInfo: BestInfo = { best: 0, newBest: false },
+    hint?: string,
   ): void => {
     for (const e of events) {
       if (e.type === 'perfectInterference') {
@@ -280,6 +290,20 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
       ctx.restore();
     }
 
+    if (hint) {
+      ctx.save();
+      ctx.fillStyle = '#e8f9ff';
+      ctx.shadowColor = COLORS.lane;
+      ctx.shadowBlur = 12;
+      ctx.font = `bold ${Math.round(colW * 0.055)}px monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      hint.split('\n').forEach((line, i) => {
+        ctx.fillText(line, colX + colW / 2, cssH * 0.22 + i * colW * 0.08, colW - 16);
+      });
+      ctx.restore();
+    }
+
     if (run.status === 'gameOver') {
       ctx.save();
       ctx.fillStyle = 'rgba(5,6,15,0.78)';
@@ -315,6 +339,7 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
       );
       ctx.fillStyle = COLORS.lane;
       ctx.fillText(en.gameOver.retry, cx, cssH * 0.72, colW - 16);
+      ctx.fillText(en.gameOver.tutorial, cx, cssH * GAME_OVER_TUTORIAL_Y, colW - 16);
       ctx.restore();
     }
   };

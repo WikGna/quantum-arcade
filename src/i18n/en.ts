@@ -26,5 +26,14 @@ export const en = {
     best: 'Best',
     newBest: 'NEW BEST',
     retry: 'Tap / Space to retry',
+    tutorial: 'T: Tutorial',
+  },
+  tutorial: {
+    lane: 'Swipe / ← → to switch lanes (X)',
+    hadamard: 'Tap left / A: Hadamard\nYou are in both lanes!',
+    measure: 'Wall in superposition:\n50% - measurement!',
+    interference: 'H twice = back for sure\nTap H, wait, tap H',
+    hzh: 'H, Z, H = switch lane for sure\nTap H, Z, H (no swipe!)',
+    complete: 'Tutorial complete!',
   },
 } as const;
