@@ -1,5 +1,7 @@
 import { CONFIG } from '../game/config';
-import { laneOf, type Run } from '../game/run';
+import type { Run } from '../game/run';
+import { probabilities } from '../quantum/qubit';
+import { drawHud, hudLayout } from './hud';
 
 const COLORS = { bg: '#05060f', lane: '#19e6ff', grid: '#7a2cff', ship: '#ff3df2' };
 const LANE_SPACING = 8; // metres between scrolling lines
@@ -14,7 +16,9 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
   if (!ctx) throw new Error('2D canvas not supported');
   let cssW = 0;
   let cssH = 0;
-  let shipLane = 0; // visual lane position 0..1, eased toward the logical lane
+  // Visual ghost opacity per lane, eased toward the engine probabilities.
+  // The ship IS the two ghosts: lane i is drawn with alpha ~ p_i (p=1 looks like a plain ship).
+  const ghost: [number, number] = [1, 0];
 
   const resize = (): void => {
     const dpr = window.devicePixelRatio || 1;
@@ -31,10 +35,11 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
     const colX = (cssW - colW) / 2;
     const laneX = [colX + colW * 0.3, colX + colW * 0.7] as const;
 
-    const target = laneOf(run);
+    const target = probabilities(run.qubit);
     const stepSize = frameSeconds / CONFIG.laneTransitionSeconds;
-    shipLane += Math.max(-stepSize, Math.min(stepSize, target - shipLane));
-    const shipX = laneX[0] + (laneX[1] - laneX[0]) * shipLane;
+    for (const i of [0, 1] as const) {
+      ghost[i] += Math.max(-stepSize, Math.min(stepSize, target[i] - ghost[i]));
+    }
     const shipY = cssH * 0.78;
 
     ctx.fillStyle = COLORS.bg;
@@ -71,17 +76,24 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
       ctx.stroke();
     }
 
-    // Ship: glowing triangle.
+    // Ghosts: glowing triangle per lane, alpha ~ probability.
     const s = colW * 0.06;
     ctx.shadowColor = COLORS.ship;
     ctx.shadowBlur = 20;
     ctx.fillStyle = COLORS.ship;
-    ctx.beginPath();
-    ctx.moveTo(shipX, shipY - s * 1.4);
-    ctx.lineTo(shipX + s, shipY + s);
-    ctx.lineTo(shipX - s, shipY + s);
-    ctx.closePath();
-    ctx.fill();
+    for (const i of [0, 1] as const) {
+      const a = ghost[i];
+      if (a < 0.01) continue;
+      const x = laneX[i];
+      ctx.globalAlpha = Math.min(1, a);
+      ctx.beginPath();
+      ctx.moveTo(x, shipY - s * 1.4);
+      ctx.lineTo(x + s, shipY + s);
+      ctx.lineTo(x - s, shipY + s);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
     ctx.restore();
 
     // Column edges.
@@ -89,6 +101,8 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
     ctx.globalAlpha = 0.6;
     ctx.strokeRect(colX, 0, colW, cssH);
     ctx.globalAlpha = 1;
+
+    drawHud(ctx, run, hudLayout(colX, colW));
   };
 
   resize();
