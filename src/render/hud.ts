@@ -1,0 +1,79 @@
+import { CONFIG } from '../game/config';
+import { hCooldownRemaining, type Run } from '../game/run';
+import { en } from '../i18n/en';
+import { probabilities, type Qubit } from '../quantum/qubit';
+
+/** Avoid printing "-0.00". */
+const fmt = (x: number): string => {
+  const s = Math.abs(x).toFixed(2);
+  return x < 0 && s !== '0.00' ? `-${s}` : s;
+};
+
+/** `|ψ⟩ = 0.71|0⟩ + 0.71|1⟩`; v1 amplitudes are real (imaginary parts ignored). */
+export const formatState = (q: Qubit): string => {
+  const a = fmt(q.alpha.re);
+  const b = fmt(q.beta.re);
+  const sign = b.startsWith('-') ? '-' : '+';
+  return `|ψ⟩ = ${a}|0⟩ ${sign} ${b.replace('-', '')}|1⟩`;
+};
+
+export const formatLanePercents = (q: Qubit): readonly [string, string] => {
+  const [p0, p1] = probabilities(q);
+  return [`${Math.round(p0 * 100)}%`, `${Math.round(p1 * 100)}%`];
+};
+
+/** 1 right after H, 0 when ready. */
+export const hCooldownFraction = (run: Run): number =>
+  hCooldownRemaining(run) / CONFIG.hCooldownSeconds;
+
+export interface HudLayout {
+  /** Side panel on wide screens, top bar on narrow/portrait. */
+  readonly mode: 'side' | 'top';
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly fontPx: number;
+}
+
+const heightFor = (fontPx: number): number => Math.ceil(fontPx * 4.5 + 22);
+
+export const hudLayout = (colX: number, colW: number): HudLayout => {
+  const sideW = Math.min(280, colX - 16);
+  if (sideW >= 200) {
+    return { mode: 'side', x: colX - sideW - 8, y: 16, w: sideW, h: heightFor(15), fontPx: 15 };
+  }
+  const fontPx = Math.max(11, Math.min(18, (colW - 16) / 22));
+  return { mode: 'top', x: colX + 8, y: 8, w: colW - 16, h: heightFor(fontPx), fontPx };
+};
+
+/** Draws the HUD purely from engine state. */
+export const drawHud = (ctx: CanvasRenderingContext2D, run: Run, l: HudLayout): void => {
+  const [p0, p1] = formatLanePercents(run.qubit);
+  const frac = hCooldownFraction(run);
+  const fs = l.fontPx;
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(5,6,15,0.7)';
+  ctx.fillRect(l.x, l.y, l.w, l.h);
+  ctx.strokeStyle = '#7a2cff';
+  ctx.strokeRect(l.x, l.y, l.w, l.h);
+  ctx.fillStyle = '#e8f9ff';
+  ctx.font = `${fs}px monospace`;
+  ctx.textBaseline = 'top';
+  const pad = 8;
+  ctx.fillText(formatState(run.qubit), l.x + pad, l.y + pad, l.w - 2 * pad);
+  ctx.fillText(`${en.hud.laneLeft} ${p0}`, l.x + pad, l.y + pad + fs * 1.5);
+  ctx.textAlign = 'right';
+  ctx.fillText(`${en.hud.laneRight} ${p1}`, l.x + l.w - pad, l.y + pad + fs * 1.5);
+  ctx.textAlign = 'left';
+  const barY = l.y + pad + fs * 3.2;
+  const barW = l.w - 2 * pad;
+  ctx.fillStyle = '#19e6ff';
+  ctx.fillText(frac > 0 ? en.hud.hCooldown : en.hud.hReady, l.x + pad, barY);
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  ctx.fillRect(l.x + pad, barY + fs * 1.3, barW, 6);
+  ctx.fillStyle = frac > 0 ? '#ff3df2' : '#19e6ff';
+  ctx.fillRect(l.x + pad, barY + fs * 1.3, barW * (1 - frac), 6);
+  ctx.restore();
+};

@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from './config';
 import { createLoop } from './loop';
-import { applyAction, createRun, laneOf, stepRun, type Run } from './run';
+import { isBasis, probabilities } from '../quantum/qubit';
+import {
+  applyAction,
+  createRun,
+  hCooldownRemaining,
+  inSuperposition,
+  laneOf,
+  stepRun,
+  type Run,
+} from './run';
 
 describe('run', () => {
   it('starts in the left lane', () => {
@@ -51,5 +60,47 @@ describe('loop', () => {
     const loop = createLoop(() => n++, 100, 0.25);
     loop.advance(10);
     expect(n).toBe(25);
+  });
+});
+
+describe('H action', () => {
+  const H = { type: 'H' } as const;
+  const X = { type: 'X' } as const;
+  const advance = (run: Run, seconds: number): Run => {
+    let r = run;
+    for (let i = 0; i < Math.round(seconds * CONFIG.stepHz); i++) r = stepRun(r, 1 / CONFIG.stepHz);
+    return r;
+  };
+
+  it('splits into superposition and HH returns to basis', () => {
+    const a = applyAction(createRun(), H);
+    expect(inSuperposition(a)).toBe(true);
+    const [p0, p1] = probabilities(a.qubit);
+    expect(p0).toBeCloseTo(0.5, 9);
+    expect(p1).toBeCloseTo(0.5, 9);
+    const b = applyAction(advance(a, 0.5), H);
+    expect(isBasis(b.qubit)).toBe(true);
+    expect(laneOf(b)).toBe(0);
+  });
+  it('is ignored during cooldown and works after 0.5 s', () => {
+    const a = applyAction(createRun(), H);
+    expect(hCooldownRemaining(a)).toBeCloseTo(CONFIG.hCooldownSeconds, 9);
+    expect(applyAction(a, H)).toBe(a);
+    const almost = advance(a, 0.4);
+    expect(applyAction(almost, H)).toBe(almost);
+    const ready = advance(a, 0.5);
+    expect(hCooldownRemaining(ready)).toBe(0);
+    expect(inSuperposition(applyAction(ready, H))).toBe(false);
+  });
+  it('H, X, H returns to the same lane (X|+> = |+>)', () => {
+    let r = applyAction(createRun(), H);
+    r = applyAction(r, X);
+    r = applyAction(advance(r, 0.5), H);
+    expect(laneOf(r)).toBe(0);
+    expect(isBasis(r.qubit)).toBe(true);
+  });
+  it('X in superposition keeps probabilities', () => {
+    const r = applyAction(applyAction(createRun(), H), X);
+    expect(inSuperposition(r)).toBe(true);
   });
 });
