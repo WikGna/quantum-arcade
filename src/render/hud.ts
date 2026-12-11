@@ -49,7 +49,9 @@ export interface HudLayout {
   readonly fontPx: number;
 }
 
-const heightFor = (fontPx: number): number => Math.ceil(fontPx * 9.2 + 22);
+// Rows: score, pool, coherence label+bar, |ψ⟩, lane %, H label+bar, lives.
+// The last text row (lives) starts at 10.5·fs and is fs tall; pad top and bottom.
+const heightFor = (fontPx: number): number => Math.ceil(fontPx * 11.5 + 18);
 
 export const hudLayout = (colX: number, colW: number): HudLayout => {
   const sideW = Math.min(280, colX - 16);
@@ -89,7 +91,8 @@ export const drawHud = (ctx: CanvasRenderingContext2D, run: Run, l: HudLayout): 
   ctx.fillStyle = low ? '#ff3355' : '#4dff9a';
   ctx.fillRect(l.x + pad, cohY + fs * 1.3, (l.w - 2 * pad) * coherenceFraction(run.coherence), 6);
   ctx.globalAlpha = 1;
-  const top = fs * 3.9;
+  // Below the coherence bar (which ends at ~4.0·fs + 6px).
+  const top = fs * 4.9;
   ctx.fillStyle = '#e8f9ff';
   ctx.fillText(formatState(run.qubit), l.x + pad, l.y + pad + top, l.w - 2 * pad);
   ctx.fillText(`${en.hud.laneLeft} ${p0}`, l.x + pad, l.y + pad + top + fs * 1.5);
