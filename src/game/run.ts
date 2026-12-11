@@ -1,4 +1,4 @@
-import { H, X } from '../quantum/gates';
+import { H, X, Z } from '../quantum/gates';
 import { applyGate, isBasis, probabilities, zero, type Qubit } from '../quantum/qubit';
 import { abs2 } from '../quantum/complex';
 import { measureZ } from '../quantum/measure';
@@ -93,6 +93,8 @@ export const applyAction = (run: Run, action: Action): Run => {
     case 'H':
       if (hCooldownRemaining(run) > 0) return run; // ignored while cooling down
       return { ...run, qubit: applyGate(run.qubit, H), hCooldown: CONFIG.hCooldownSeconds };
+    case 'Z':
+      return { ...run, qubit: applyGate(run.qubit, Z) };
     case 'restart':
       return run;
   }

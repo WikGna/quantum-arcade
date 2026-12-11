@@ -7,6 +7,8 @@ export const en = {
     hCooldown: 'H cooling',
     lives: 'Lives',
   },
+  zones: { h: 'H', z: 'Z' },
+  phase: { plus: '+', minus: '−' },
   measure: {
     survived: 'SURVIVED',
     hit: 'HIT',

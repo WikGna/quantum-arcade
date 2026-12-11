@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { complex } from './complex';
-import { H, I, X, gateEquals, matMul } from './gates';
+import { H, I, X, Z, gateEquals, matMul } from './gates';
 import { applyGate, isBasis, norm, one, probabilities, qubitEquals, zero } from './qubit';
 
 describe('X gate', () => {
@@ -49,5 +49,27 @@ describe('Hadamard and selectors', () => {
     expect(isBasis(one())).toBe(true);
     expect(isBasis(applyGate(zero(), H))).toBe(false);
     expect(isBasis(applyGate(applyGate(zero(), H), H))).toBe(true); // float residue
+  });
+});
+
+describe('Z gate', () => {
+  it('ZZ = I', () => {
+    expect(gateEquals(matMul(Z, Z), I)).toBe(true);
+  });
+  it('HZH = X', () => {
+    expect(gateEquals(matMul(H, matMul(Z, H)), X)).toBe(true);
+  });
+  it('Z|0> = |0>', () => {
+    expect(qubitEquals(applyGate(zero(), Z), zero())).toBe(true);
+  });
+  it('Z|+> = |->', () => {
+    const plus = applyGate(zero(), H);
+    const minus = applyGate(one(), H);
+    expect(qubitEquals(applyGate(plus, Z), minus)).toBe(true);
+  });
+  it('Z|1> = -|1> (same probabilities, flipped sign)', () => {
+    const q = applyGate(one(), Z);
+    expect(q.beta.re).toBeCloseTo(-1, 12);
+    expect(probabilities(q)[1]).toBeCloseTo(1, 12);
   });
 });
