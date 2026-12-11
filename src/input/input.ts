@@ -1,5 +1,6 @@
 import type { Action } from '../game/actions';
 import { CONFIG } from '../game/config';
+import { createGestureTracker, type GestureAction } from './gestures';
 
 /** 'game': swipe/tap/keys are game actions; 'menu': they drive buttons; 'none': ignored. */
 export type InputMode = 'game' | 'menu' | 'none';
@@ -24,55 +25,45 @@ export interface InputHandlers {
 
 /** Wires swipe, tap and keyboard. Returns a disposer. */
 export const attachInput = (canvas: HTMLElement, h: InputHandlers): (() => void) => {
-  let startX: number | null = null;
-  let startY = 0;
-  let tapCandidate: 'H' | 'Z' | null = null; // pressed in a bottom zone half, not yet a swipe
-  let pointerId: number | null = null;
-  let downMode: InputMode = 'none';
+  const tracker = createGestureTracker(CONFIG);
+  const ignored = new Set<number>(); // pointers that hit the pause button
 
   const onDown = (e: PointerEvent): void => {
     h.gesture();
-    downMode = h.mode();
-    pointerId = e.pointerId;
-    startX = null;
-    tapCandidate = null;
-    if (downMode === 'menu') return; // acted on at pointerup
-    if (downMode !== 'game') return;
-    if (h.isPauseHit(e.clientX, e.clientY)) {
-      downMode = 'none';
+    const mode = h.mode();
+    if (mode === 'none') return;
+    if (mode === 'game' && h.isPauseHit(e.clientX, e.clientY)) {
+      ignored.add(e.pointerId);
       h.pause();
       return;
     }
-    startX = e.clientX;
-    startY = e.clientY;
-    const r = canvas.getBoundingClientRect();
-    const inZone = e.clientY >= r.bottom - r.height * CONFIG.tapZoneFraction;
-    // Left half = H, right half = Z.
-    tapCandidate = !inZone ? null : e.clientX < r.left + r.width / 2 ? 'H' : 'Z';
+    let zone: 'H' | 'Z' | null = null;
+    if (mode === 'game') {
+      const r = canvas.getBoundingClientRect();
+      const inZone = e.clientY >= r.bottom - r.height * CONFIG.tapZoneFraction;
+      // Left half = H, right half = Z.
+      zone = !inZone ? null : e.clientX < r.left + r.width / 2 ? 'H' : 'Z';
+    }
+    tracker.handle({ type: 'down', id: e.pointerId, x: e.clientX, y: e.clientY, mode, zone });
+  };
+  const dispatch = (actions: GestureAction[]): void => {
+    for (const a of actions) {
+      if (a.type === 'menuPoint') h.menuPoint(a.x, a.y);
+      else h.action({ type: a.type });
+    }
   };
   const onMove = (e: PointerEvent): void => {
-    if (startX === null || e.pointerId !== pointerId || downMode !== 'game') return;
-    if (Math.hypot(e.clientX - startX, e.clientY - startY) > CONFIG.tapMaxMovePx) {
-      tapCandidate = null; // moving: not a tap
-    }
-    if (Math.abs(e.clientX - startX) >= CONFIG.swipeThresholdPx) {
-      h.action({ type: 'X' });
-      tapCandidate = null;
-      startX = null; // one action per gesture; fires without waiting for release
-    }
+    dispatch(tracker.handle({ type: 'move', id: e.pointerId, x: e.clientX, y: e.clientY }));
   };
   const onUp = (e: PointerEvent): void => {
-    if (e.pointerId !== pointerId) return;
-    if (e.type === 'pointerup') {
-      if (downMode === 'menu' && h.mode() === 'menu') h.menuPoint(e.clientX, e.clientY);
-      else if (downMode === 'game' && tapCandidate && h.mode() === 'game') {
-        h.action({ type: tapCandidate });
-      }
+    if (ignored.delete(e.pointerId)) return;
+    if (e.type === 'pointercancel') {
+      tracker.handle({ type: 'cancel', id: e.pointerId });
+      return;
     }
-    tapCandidate = null;
-    startX = null;
-    pointerId = null;
-    downMode = 'none';
+    dispatch(
+      tracker.handle({ type: 'up', id: e.pointerId, x: e.clientX, y: e.clientY, mode: h.mode() }),
+    );
   };
   const onKey = (e: KeyboardEvent): void => {
     h.gesture();
