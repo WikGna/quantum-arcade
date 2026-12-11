@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { applyAction, createRun, stepRun } from '../game/run';
-import { formatLanePercents, formatLives, formatState, hCooldownFraction } from './hud';
+import {
+  formatPool,
+  formatScore,
+  formatLanePercents,
+  formatLives,
+  formatState,
+  hCooldownFraction,
+} from './hud';
 
 describe('hud formatting', () => {
   it('formats basis states', () => {
@@ -47,5 +54,13 @@ describe('lives', () => {
     expect(formatLives(3)).toBe('Lives ♥♥♥');
     expect(formatLives(1)).toBe('Lives ♥♡♡');
     expect(formatLives(0)).toBe('Lives ♡♡♡');
+  });
+});
+
+describe('score formatting', () => {
+  it('shows score with multiplier and pool', () => {
+    const s = { banked: 100.7, pool: 20.2, superTime: 3 };
+    expect(formatScore(s)).toBe('Score 120  ×4');
+    expect(formatPool(s)).toBe('Pool 20');
   });
 });

@@ -6,6 +6,8 @@ import { createRng } from '../quantum/rng';
 import { createSpawner, spawnAhead, type Spawner, type Wall } from './walls';
 import type { Action } from './actions';
 import { CONFIG } from './config';
+import { stepCoherence } from './coherence';
+import { bankPerfect, burnPool, createScore, earnDistance, type Score } from './score';
 
 export type Lane = 0 | 1;
 
@@ -29,6 +31,10 @@ export interface Run {
   readonly invulnerable: number;
   /** Real seconds of measurement slow-mo left. */
   readonly slowMo: number;
+  /** Banked / pooled points and the superposition timer; see game/score.ts. */
+  readonly score: Score;
+  /** Coherence in game seconds, 0..CONFIG.coherenceMax; see game/coherence.ts. */
+  readonly coherence: number;
   readonly status: 'playing' | 'gameOver';
   /** Real seconds since game over (0 while playing). */
   readonly overTime: number;
@@ -44,6 +50,12 @@ export type GameEvent =
       readonly survived: boolean;
     }
   | { readonly type: 'hit' }
+  /** Auto-measurement because coherence ran out (no life lost by itself). */
+  | { readonly type: 'decohered'; readonly outcome: 0 | 1 }
+  /** Gate exit from superposition to a basis state: `banked` = pool + bonus added to banked. */
+  | { readonly type: 'perfectInterference'; readonly bonus: number; readonly banked: number }
+  /** A measurement burnt a non-empty pool. Emitted after `measured` / `decohered`. */
+  | { readonly type: 'poolLost'; readonly amount: number }
   | { readonly type: 'gameOver' };
 
 /** New run. The seed comes from the caller (main.ts), never from Date/Math.random here. */
@@ -59,6 +71,8 @@ export const createRun = (seed = 1): Run => ({
   lives: CONFIG.lives,
   invulnerable: 0,
   slowMo: 0,
+  score: createScore(),
+  coherence: CONFIG.coherenceMax,
   status: 'playing',
   overTime: 0,
 });
@@ -85,8 +99,7 @@ export const inSuperposition = (run: Run): boolean => !isBasis(run.qubit);
 /** Seconds until H is usable again; 0 when ready (absorbs float residue). */
 export const hCooldownRemaining = (run: Run): number => (run.hCooldown > 1e-9 ? run.hCooldown : 0);
 
-export const applyAction = (run: Run, action: Action): Run => {
-  if (run.status !== 'playing') return run;
+const applyGateAction = (run: Run, action: Action): Run => {
   switch (action.type) {
     case 'X':
       return { ...run, qubit: applyGate(run.qubit, X) };
@@ -100,10 +113,38 @@ export const applyAction = (run: Run, action: Action): Run => {
   }
 };
 
+/**
+ * Apply a player action and report events. Leaving superposition for a basis state
+ * through a gate is "perfect interference": bonus, pool banked, multiplier reset.
+ */
+export const applyActionWithEvents = (run: Run, action: Action): StepResult => {
+  if (run.status !== 'playing') return { run, events: [] };
+  const next = applyGateAction(run, action);
+  if (next === run || !inSuperposition(run) || inSuperposition(next)) {
+    return { run: next, events: [] };
+  }
+  const b = bankPerfect(next.score);
+  return {
+    run: { ...next, score: b.score },
+    events: [{ type: 'perfectInterference', bonus: b.bonus, banked: b.banked }],
+  };
+};
+
+/** Like `applyActionWithEvents` but drops the events. */
+export const applyAction = (run: Run, action: Action): Run =>
+  applyActionWithEvents(run, action).run;
+
 export interface StepResult {
   readonly run: Run;
   readonly events: readonly GameEvent[];
 }
+
+/** Burn the pool after a measurement; pushes `poolLost` when something was lost. */
+const burn = (run: Run, events: GameEvent[]): Run => {
+  const { score, lost } = burnPool(run.score);
+  if (lost > 0) events.push({ type: 'poolLost', amount: lost });
+  return { ...run, score };
+};
 
 /** Resolve a wall reaching the ship. Pure; the measurement RNG state lives in the run. */
 const hitWall = (run: Run, wall: Wall): StepResult => {
@@ -125,6 +166,7 @@ const hitWall = (run: Run, wall: Wall): StepResult => {
       survived: !hit,
     });
     r = { ...r, qubit: m.qubit, rngState: rng.state, slowMo: CONFIG.slowMoSeconds };
+    r = burn(r, events);
   }
   if (hit) {
     const lives = r.lives - 1;
@@ -139,6 +181,7 @@ const hitWall = (run: Run, wall: Wall): StepResult => {
 };
 
 /**
+ * Order: score/coherence update, decoherence, then walls.
  * Advance by a fixed REAL dt (seconds) and report events.
  * Game time advances by dt * timeScale(run); invulnerability/slow-mo timers use real dt.
  * Does nothing when the run is over except counting `overTime`.
@@ -160,6 +203,21 @@ export const stepRunWithEvents = (run: Run, dt: number): StepResult => {
     spawner: spawned.spawner,
   };
   const events: GameEvent[] = [];
+  // Score and coherence use the superposition state at the start of the step.
+  const inSuper = inSuperposition(run);
+  r = {
+    ...r,
+    score: earnDistance(run.score, distance - run.distance, gdt, inSuper),
+    coherence: stepCoherence(run.coherence, inSuper, gdt),
+  };
+  // Decoherence first, so a wall reached in the same step sees the collapsed state.
+  if (inSuper && r.coherence <= 0) {
+    const rng = createRng(r.rngState);
+    const m = measureZ(r.qubit, rng);
+    events.push({ type: 'decohered', outcome: m.outcome });
+    r = { ...r, qubit: m.qubit, rngState: rng.state };
+    r = burn(r, events);
+  }
   while (
     r.status === 'playing' &&
     r.walls.length > 0 &&

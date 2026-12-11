@@ -1,5 +1,7 @@
 import { CONFIG } from '../game/config';
+import { coherenceFraction, isCoherenceLow } from '../game/coherence';
 import { hCooldownRemaining, type Run } from '../game/run';
+import { multiplierOf, totalScore, type Score } from '../game/score';
 import { en } from '../i18n/en';
 import { probabilities, type Qubit } from '../quantum/qubit';
 
@@ -30,6 +32,13 @@ export const formatLanePercents = (q: Qubit): readonly [string, string] => {
 export const hCooldownFraction = (run: Run): number =>
   hCooldownRemaining(run) / CONFIG.hCooldownSeconds;
 
+/** `Score 1234  x2` */
+export const formatScore = (s: Score): string =>
+  `${en.hud.score} ${Math.floor(totalScore(s))}  ×${multiplierOf(s)}`;
+
+/** `Pool 120` */
+export const formatPool = (s: Score): string => `${en.hud.pool} ${Math.floor(s.pool)}`;
+
 export interface HudLayout {
   /** Side panel on wide screens, top bar on narrow/portrait. */
   readonly mode: 'side' | 'top';
@@ -40,7 +49,7 @@ export interface HudLayout {
   readonly fontPx: number;
 }
 
-const heightFor = (fontPx: number): number => Math.ceil(fontPx * 6 + 22);
+const heightFor = (fontPx: number): number => Math.ceil(fontPx * 9.2 + 22);
 
 export const hudLayout = (colX: number, colW: number): HudLayout => {
   const sideW = Math.min(280, colX - 16);
@@ -66,12 +75,28 @@ export const drawHud = (ctx: CanvasRenderingContext2D, run: Run, l: HudLayout): 
   ctx.font = `${fs}px monospace`;
   ctx.textBaseline = 'top';
   const pad = 8;
-  ctx.fillText(formatState(run.qubit), l.x + pad, l.y + pad, l.w - 2 * pad);
-  ctx.fillText(`${en.hud.laneLeft} ${p0}`, l.x + pad, l.y + pad + fs * 1.5);
+  ctx.fillText(formatScore(run.score), l.x + pad, l.y + pad, l.w - 2 * pad);
+  ctx.fillStyle = '#4dff9a';
+  ctx.fillText(formatPool(run.score), l.x + pad, l.y + pad + fs * 1.3, l.w - 2 * pad);
+  // Coherence bar; pulses (simple alpha sine on game time) below the low threshold.
+  const cohY = l.y + pad + fs * 2.7;
+  const low = isCoherenceLow(run.coherence);
+  ctx.fillStyle = '#e8f9ff';
+  ctx.fillText(en.hud.coherence, l.x + pad, cohY);
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  ctx.fillRect(l.x + pad, cohY + fs * 1.3, l.w - 2 * pad, 6);
+  ctx.globalAlpha = low ? 0.55 + 0.45 * Math.sin(run.time * 12) ** 2 : 1;
+  ctx.fillStyle = low ? '#ff3355' : '#4dff9a';
+  ctx.fillRect(l.x + pad, cohY + fs * 1.3, (l.w - 2 * pad) * coherenceFraction(run.coherence), 6);
+  ctx.globalAlpha = 1;
+  const top = fs * 3.9;
+  ctx.fillStyle = '#e8f9ff';
+  ctx.fillText(formatState(run.qubit), l.x + pad, l.y + pad + top, l.w - 2 * pad);
+  ctx.fillText(`${en.hud.laneLeft} ${p0}`, l.x + pad, l.y + pad + top + fs * 1.5);
   ctx.textAlign = 'right';
-  ctx.fillText(`${en.hud.laneRight} ${p1}`, l.x + l.w - pad, l.y + pad + fs * 1.5);
+  ctx.fillText(`${en.hud.laneRight} ${p1}`, l.x + l.w - pad, l.y + pad + top + fs * 1.5);
   ctx.textAlign = 'left';
-  const barY = l.y + pad + fs * 3.2;
+  const barY = l.y + pad + top + fs * 3.2;
   const barW = l.w - 2 * pad;
   ctx.fillStyle = '#19e6ff';
   ctx.fillText(frac > 0 ? en.hud.hCooldown : en.hud.hReady, l.x + pad, barY);

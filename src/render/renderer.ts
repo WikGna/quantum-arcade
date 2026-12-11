@@ -3,6 +3,7 @@ import { isInvulnerable, type GameEvent, type Run } from '../game/run';
 import { en } from '../i18n/en';
 import { probabilities } from '../quantum/qubit';
 import { phaseColor, phaseSymbol } from './phase';
+import { totalScore } from '../game/score';
 import { drawHud, hudLayout } from './hud';
 
 const COLORS = {
@@ -16,9 +17,15 @@ const COLORS = {
 };
 const LANE_SPACING = 8; // metres between scrolling lines
 
+/** High score info for the game over screen (storage lives in main.ts). */
+export interface BestInfo {
+  readonly best: number;
+  readonly newBest: boolean;
+}
+
 export interface Renderer {
   resize(): void;
-  draw(run: Run, frameSeconds: number, events?: readonly GameEvent[]): void;
+  draw(run: Run, frameSeconds: number, events?: readonly GameEvent[], best?: BestInfo): void;
 }
 
 export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
@@ -33,6 +40,9 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
   // Measurement result banner (real seconds left); set from 'measured' events.
   let banner: { text: string; good: boolean; ttl: number } | null = null;
   const BANNER_SECONDS = 1.2;
+  // Transient popups (perfect interference, decoherence); real seconds left.
+  let popup: { text: string; good: boolean; ttl: number } | null = null;
+  const POPUP_SECONDS = 1.4;
 
   const resize = (): void => {
     const dpr = window.devicePixelRatio || 1;
@@ -43,8 +53,22 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
 
-  const draw = (run: Run, frameSeconds: number, events: readonly GameEvent[] = []): void => {
+  const draw = (
+    run: Run,
+    frameSeconds: number,
+    events: readonly GameEvent[] = [],
+    bestInfo: BestInfo = { best: 0, newBest: false },
+  ): void => {
     for (const e of events) {
+      if (e.type === 'perfectInterference') {
+        popup = {
+          text: `${en.perfect.title} +${Math.round(e.bonus)}`,
+          good: true,
+          ttl: POPUP_SECONDS,
+        };
+      } else if (e.type === 'decohered') {
+        popup = { text: en.perfect.decohered, good: false, ttl: POPUP_SECONDS };
+      }
       if (e.type === 'measured') {
         const msg = e.survived ? en.measure.survived : en.measure.hit;
         banner = {
@@ -178,6 +202,23 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
       ctx.restore();
     }
 
+    if (popup) {
+      popup.ttl -= frameSeconds;
+      if (popup.ttl <= 0) popup = null;
+    }
+    if (popup) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, popup.ttl / 0.3);
+      ctx.fillStyle = popup.good ? COLORS.good : COLORS.bad;
+      ctx.shadowColor = ctx.fillStyle;
+      ctx.shadowBlur = 16;
+      ctx.font = `bold ${Math.round(colW * 0.06)}px monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(popup.text, colX + colW / 2, cssH * 0.35, colW - 16);
+      ctx.restore();
+    }
+
     if (run.status === 'gameOver') {
       ctx.save();
       ctx.fillStyle = 'rgba(5,6,15,0.78)';
@@ -192,14 +233,27 @@ export const createRenderer = (canvas: HTMLCanvasElement): Renderer => {
       ctx.shadowBlur = 0;
       ctx.fillStyle = '#e8f9ff';
       ctx.font = `${Math.round(colW * 0.06)}px monospace`;
+      const cx = colX + colW / 2;
+      ctx.fillText(
+        `${en.gameOver.score}: ${Math.floor(totalScore(run.score))}`,
+        cx,
+        cssH * 0.46,
+        colW - 16,
+      );
+      ctx.fillText(`${en.gameOver.best}: ${bestInfo.best}`, cx, cssH * 0.52, colW - 16);
+      if (bestInfo.newBest) {
+        ctx.fillStyle = COLORS.good;
+        ctx.fillText(en.gameOver.newBest, cx, cssH * 0.58, colW - 16);
+        ctx.fillStyle = '#e8f9ff';
+      }
       ctx.fillText(
         `${en.gameOver.distance}: ${Math.floor(run.distance)} m`,
-        colX + colW / 2,
-        cssH * 0.48,
+        cx,
+        cssH * 0.64,
         colW - 16,
       );
       ctx.fillStyle = COLORS.lane;
-      ctx.fillText(en.gameOver.retry, colX + colW / 2, cssH * 0.58, colW - 16);
+      ctx.fillText(en.gameOver.retry, cx, cssH * 0.72, colW - 16);
       ctx.restore();
     }
   };

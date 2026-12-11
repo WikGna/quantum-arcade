@@ -6,6 +6,9 @@ export const en = {
     hReady: 'H ready',
     hCooldown: 'H cooling',
     lives: 'Lives',
+    score: 'Score',
+    pool: 'Pool',
+    coherence: 'Coherence',
   },
   zones: { h: 'H', z: 'Z' },
   phase: { plus: '+', minus: '−' },
@@ -13,9 +16,13 @@ export const en = {
     survived: 'SURVIVED',
     hit: 'HIT',
   },
+  perfect: { title: 'PERFECT INTERFERENCE', decohered: 'DECOHERED' },
   gameOver: {
     title: 'GAME OVER',
     distance: 'Distance',
+    score: 'Score',
+    best: 'Best',
+    newBest: 'NEW BEST',
     retry: 'Tap / Space to retry',
   },
 } as const;

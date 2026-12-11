@@ -36,4 +36,18 @@ export const CONFIG = {
   wallExtraSeconds: 1.6,
   /** Seconds after game over before a restart is accepted (avoids accidental taps). */
   restartDelaySeconds: 0.4,
+  /** Continuous superposition (game s) before the multiplier becomes x2. */
+  multiplier2Seconds: 1.5,
+  /** Continuous superposition (game s) before the multiplier becomes x4. */
+  multiplier4Seconds: 3,
+  /** Perfect interference bonus, multiplied by the current multiplier. */
+  perfectBonus: 100,
+  /** Coherence capacity (game s of superposition). */
+  coherenceMax: 4,
+  /** Coherence drained per game second in superposition (S6 may raise it per level). */
+  coherenceDrainRate: 1,
+  /** Coherence regenerated per game second in a basis state. */
+  coherenceRegenRate: 1,
+  /** Coherence bar pulses below this fraction. */
+  coherenceLowFraction: 0.25,
 } as const;
